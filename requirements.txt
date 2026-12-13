@@ -7,3 +7,5 @@ scipy==1.18.1
 joblib==1.6.0
 python-dotenv==1.2.4
 requests==2.34.2
+nltk
+pytest

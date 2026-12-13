@@ -16,6 +16,7 @@ anaconda_projects/
 # Data files
 data/raw/*
 data/processed/*
+artifacts/*
 
 # Model files
 *.pkl

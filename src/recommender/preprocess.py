@@ -236,13 +236,3 @@ def preprocess_data() -> pd.DataFrame:
     df = prepare_final_data(movies)
 
     return df
-
-if __name__ == "__main__":
-    df = preprocess_data()
-
-    print(df.head(3))
-    print("\nShape:", df.shape)
-    print("\nData types:\n", df.dtypes)
-    print(df.isnull().sum())
-    print(df.duplicated(subset=['movie_id']).sum())
-    print(df.head(3).to_string())
