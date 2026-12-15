@@ -194,10 +194,10 @@ def prepare_final_data(movies: pd.DataFrame) -> pd.DataFrame:
         movies: Processed movie DataFrame.
 
     Returns:
-        Final DataFrame containing movie_id, title and tags.
+        Final DataFrame containing movie_id, title, tags and genres.
     """
 
-    df = movies[['movie_id', 'title', 'tags']].copy()
+    df = movies[['movie_id', 'title', 'tags', 'genres']].copy()
 
     df['tags'] = df['tags'].apply(lambda x: " ".join(x))
 
@@ -208,7 +208,7 @@ def preprocess_data() -> pd.DataFrame:
     Run the complete movie data preprocessing pipeline.
 
     Returns:
-        Final processed DataFrame containing movie_id, title and tags.
+        Final processed DataFrame containing movie_id, title, tags and genres.
     """
 
     # 1. Load datasets
@@ -236,3 +236,6 @@ def preprocess_data() -> pd.DataFrame:
     df = prepare_final_data(movies)
 
     return df
+
+movies = preprocess_data()
+
