@@ -194,11 +194,13 @@ def prepare_final_data(movies: pd.DataFrame) -> pd.DataFrame:
         movies: Processed movie DataFrame.
 
     Returns:
-        Final DataFrame containing movie_id, title, tags and genres.
+        Final DataFrame containing movie_id, title, tags, genres and director.
     """
 
-    df = movies[['movie_id', 'title', 'tags', 'genres']].copy()
+    df = movies[['movie_id', 'title', 'tags', 'genres', 'crew']].copy()
 
+    df = df.rename(columns={"crew" : "director"})
+    
     df['tags'] = df['tags'].apply(lambda x: " ".join(x))
 
     return df
