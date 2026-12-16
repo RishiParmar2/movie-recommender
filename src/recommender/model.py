@@ -69,7 +69,8 @@ def build_model(
 def recommend(
     movie: str,
     movies: pd.DataFrame,
-    similarity: np.ndarray
+    similarity: np.ndarray,
+    top_n: int = 5 
 ) -> list[str]:
     """
     Recommend five movies similar to the given movie.
@@ -78,6 +79,7 @@ def recommend(
         movie: Title of the movie to search for.
         movies: Processed movie Dati forgot to tell you thataFrame.
         similarity: Cosine similarity matrix.
+        top_n: Top N recommendation.
 
     Returns:
         List of recommended movie titles.
@@ -101,7 +103,7 @@ def recommend(
         list(enumerate(distances)),
         reverse=True,
         key=lambda x: x[1]
-    )[1:6]
+    )[1:top_n+1]
 
     recommendations = []
 
