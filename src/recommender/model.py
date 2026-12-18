@@ -1,7 +1,7 @@
 from nltk.stem.porter import PorterStemmer
 from sklearn.feature_extraction.text import CountVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
-from src.recommender.preprocess import preprocess_data 
+from sklearn.feature_extraction.text import TfidfVectorizer
 import joblib
 from pathlib import Path
 import numpy as np
@@ -73,11 +73,11 @@ def recommend(
     top_n: int = 5 
 ) -> list[str]:
     """
-    Recommend five movies similar to the given movie.
+    Recommend the Top N movies similar to the given movie.
 
     Args:
         movie: Title of the movie to search for.
-        movies: Processed movie Dati forgot to tell you thataFrame.
+        movies: Processed movie DataFrame.
         similarity: Cosine similarity matrix.
         top_n: Top N recommendation.
 
@@ -171,3 +171,36 @@ def load_model() -> tuple[pd.DataFrame, CountVectorizer, np.ndarray, np.ndarray]
 
     return movies, vectorizer, vectors, similarity
 
+def build_tfidf_model(movies: pd.DataFrame) -> tuple[pd.DataFrame, TfidfVectorizer, object, np.ndarray]:
+    """
+    Build a movie recommendation model using TF-IDF
+    and cosine similarity.
+    """
+    movies = movies.copy()
+    movies['title'] = movies['title'].apply(lambda x: x.lower())
+    movies['tags'] = movies['tags'].apply(stem_text)
+    
+    vectorizer = TfidfVectorizer(
+        max_features=7484,
+        stop_words='english',
+        min_df=2,
+        max_df=0.95
+    )
+    
+    vectors = vectorizer.fit_transform(movies['tags'])
+    
+    similarity = cosine_similarity(vectors)
+    
+    return movies, vectorizer, vectors, similarity
+
+if __name__ == "__main__":
+    from recommender.preprocess import preprocess_data
+
+    movies = preprocess_data()
+
+    movies, vectorizer, vectors, similarity = build_tfidf_model(movies)
+
+    print("TF-IDF training completed!")
+    print("Movies:", len(movies))
+    print("Vector shape:", vectors.shape)
+    print("Similarity shape:", similarity.shape)
