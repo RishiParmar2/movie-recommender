@@ -2,6 +2,7 @@ from nltk.stem.porter import PorterStemmer
 from sklearn.feature_extraction.text import CountVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 from sklearn.feature_extraction.text import TfidfVectorizer
+from scipy.sparse import csr_matrix
 import joblib
 from pathlib import Path
 import numpy as np
@@ -159,7 +160,7 @@ def load_model() -> tuple[pd.DataFrame, CountVectorizer, np.ndarray, np.ndarray]
         raise FileNotFoundError(f"Vectorizer artifact not found: {vectorizer_path}")
     
     if not vectors_path.exists():
-        raise FileNotFoundError(f"Vectorizer artifact not found: {vectors_path}")
+        raise FileNotFoundError(f"vectors artifact not found: {vectors_path}")
 
     if not similarity_path.exists():
         raise FileNotFoundError(f"Similarity artifact not found: {similarity_path}")
@@ -171,7 +172,7 @@ def load_model() -> tuple[pd.DataFrame, CountVectorizer, np.ndarray, np.ndarray]
 
     return movies, vectorizer, vectors, similarity
 
-def build_tfidf_model(movies: pd.DataFrame) -> tuple[pd.DataFrame, TfidfVectorizer, object, np.ndarray]:
+def build_tfidf_model(movies: pd.DataFrame) -> tuple[pd.DataFrame, TfidfVectorizer, csr_matrix, np.ndarray]:
     """
     Build a movie recommendation model using TF-IDF
     and cosine similarity.
@@ -193,6 +194,71 @@ def build_tfidf_model(movies: pd.DataFrame) -> tuple[pd.DataFrame, TfidfVectoriz
     
     return movies, vectorizer, vectors, similarity
 
+def save_tfidf_model(
+    movies: pd.DataFrame,
+    vectorizer: TfidfVectorizer,
+    vectors: csr_matrix,
+    similarity: np.ndarray
+) -> None:
+    """
+    Save TF-IDF model artifacts to the artifacts/tfidf directory.
+
+    Args:
+        movies: Processed movie DataFrame.
+        vectorizer: Fitted TF-IDF vectorizer.
+        vectors: Sparse TF-IDF document vectors.
+        similarity: Cosine similarity matrix.
+    """
+
+    tfidf_dir = ARTIFACTS_DIR / "tfidf"
+    tfidf_dir.mkdir(parents=True, exist_ok=True)
+
+    joblib.dump(movies, tfidf_dir / "movies.pkl")
+    joblib.dump(vectorizer, tfidf_dir / "vectorizer.pkl")
+    joblib.dump(vectors, tfidf_dir / "vectors.pkl")
+    joblib.dump(similarity, tfidf_dir / "similarity.pkl")
+
+    print("TF-IDF model artifacts saved successfully!")
+
+def load_tfidf_model() -> tuple[
+    pd.DataFrame, TfidfVectorizer, csr_matrix, np.ndarray
+]:
+    """
+    Load saved TF-IDF model artifacts.
+
+    Returns:
+        Tuple containing movies, fitted TF-IDF vectorizer,
+        sparse document vectors and cosine similarity matrix.
+
+    Raises:
+        FileNotFoundError: If any required artifact is missing.
+    """
+
+    tfidf_dir = ARTIFACTS_DIR / "tfidf"
+
+    movies_path = tfidf_dir / "movies.pkl"
+    vectorizer_path = tfidf_dir / "vectorizer.pkl"
+    vectors_path = tfidf_dir / "vectors.pkl"
+    similarity_path = tfidf_dir / "similarity.pkl"
+
+    artifact_paths = [
+        movies_path,
+        vectorizer_path,
+        vectors_path,
+        similarity_path
+    ]
+
+    for path in artifact_paths:
+        if not path.exists():
+            raise FileNotFoundError(f"Artifact not found: {path}")
+
+    movies = joblib.load(movies_path)
+    vectorizer = joblib.load(vectorizer_path)
+    vectors = joblib.load(vectors_path)
+    similarity = joblib.load(similarity_path)
+
+    return movies, vectorizer, vectors, similarity
+
 if __name__ == "__main__":
     from recommender.preprocess import preprocess_data
 
@@ -200,7 +266,16 @@ if __name__ == "__main__":
 
     movies, vectorizer, vectors, similarity = build_tfidf_model(movies)
 
-    print("TF-IDF training completed!")
+    save_tfidf_model(movies, vectorizer, vectors, similarity)
+
+    print("\nLoading saved TF-IDF model...")
+
+    movies, vectorizer, vectors, similarity = load_tfidf_model()
+
+    print("TF-IDF training and loading completed!")
     print("Movies:", len(movies))
     print("Vector shape:", vectors.shape)
     print("Similarity shape:", similarity.shape)
+
+    print("\nRecommendations:")
+    print(recommend("avatar", movies, similarity))
