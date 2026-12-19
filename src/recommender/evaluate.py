@@ -154,6 +154,39 @@ def compare_recommendations(
 
     print(f"\nCommon recommendations: {len(common)}/{top_n}")
 
+def calculate_recommendation_diveristy(
+    movies: pd.DataFrame,
+    similarities: np.ndarray,
+    sample_indices: np.ndarray,
+    top_n: int = 10
+) -> float:
+    """
+    calculate recommendation diversity as the percentage
+    of unique recommended movies.
+    """
+    recommended_movies = set()
+    for i in sample_indices:
+        movie_title = movies.iloc[i]['title']
+        recommendations = recommend(
+            movie_title,
+            movies,
+            similarities,
+            top_n = top_n
+        )
+        
+        recommended_movies.update(recommendations)
+        
+    total_unq_movies = len(recommended_movies)
+        
+    total_possible_recommendations = len(sample_indices) * top_n
+
+    diversity = (
+        total_unq_movies / total_possible_recommendations
+    ) * 100
+
+    return diversity
+    
+
 if __name__ == "__main__":
     
     # Load CountVectorizer model
@@ -211,3 +244,18 @@ if __name__ == "__main__":
         tfidf_similarity,
         top_n=5
     )
+    
+    count_diversity = calculate_recommendation_diveristy(
+        count_movies, 
+        count_similarity,
+        sample_indices
+    )
+    
+    tfidf_diversity = calculate_recommendation_diveristy(
+            tfidf_movies, 
+            tfidf_similarity,
+            sample_indices
+    )
+    print("\nRecommendation Diversity:")
+    print(f"CountVectorizer: {count_diversity:.2f}%")
+    print(f"TF-IDF: {tfidf_diversity:.2f}%")
