@@ -14,7 +14,14 @@
 - Falcon Rising
 - Battle: Los Angeles
 - Apollo 18
-- Aliens vs Predator: Requiem
+- Star Trek Into Darkness
+
+**minilm**
+- Serenity
+- Aliens
+- Alien: Resurrection
+- Sphere
+- Jupiter Ascending
 
 ## The Dark Knight
 
@@ -32,6 +39,13 @@
 - Batman: The Dark Knight Returns, Part 2
 - Batman Forever
 
+**minilm**
+- The Dark Knight Rises
+- Batman Begins
+- Batman
+- Batman v Superman: Dawn of Justice
+- Batman: The Dark Knight Returns, Part 2
+
 ## Titanic
 
 **count**
@@ -44,9 +58,16 @@
 **tfidf**
 - Ghost Ship
 - Poseidon
-- Dear Frankie
 - The Rose
-- Pirates of the Caribbean: On Stranger Tides
+- Dear Frankie
+- Supernova
+
+**minilm**
+- Raise the Titanic
+- The Chambermaid on the Titanic
+- Triangle
+- Niagara
+- All Is Lost
 
 ## Iron Man
 
@@ -62,7 +83,14 @@
 - Iron Man 3
 - Avengers: Age of Ultron
 - Captain America: Civil War
-- The Avengers
+- Ant-Man
+
+**minilm**
+- Iron Man 2
+- Iron Man 3
+- Avengers: Age of Ultron
+- Captain America: Civil War
+- Steel
 
 ## The Avengers
 
@@ -79,3 +107,10 @@
 - X-Men: Apocalypse
 - Iron Man 3
 - Captain America: The First Avenger
+
+**minilm**
+- Avengers: Age of Ultron
+- Captain America: Civil War
+- Captain America: The Winter Soldier
+- Iron Man 3
+- Iron Man
