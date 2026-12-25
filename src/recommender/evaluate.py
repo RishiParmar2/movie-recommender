@@ -1,24 +1,48 @@
+import argparse
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
 from recommender.model import (
+    MODEL_TYPES,
+    artifacts_are_current,
+    find_movie_index,
+    get_recommendation_indices,
     load_model,
-    load_tfidf_model,
-    recommend
+    load_movies,
+    recommend_by_index,
 )
 
-def calculate_genre_overlap(original_genres: list[str], recommended_genres: list[str]) -> bool:
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+SAMPLE_SIZE = 50
+SAMPLE_SEED = 42
+TOP_N = 10
+
+MANUAL_TEST_MOVIES = [
+    "Avatar",
+    "The Dark Knight",
+    "Titanic",
+    "Iron Man",
+    "The Avengers",
+]
+
+
+def calculate_genre_overlap(
+    original_genres: list[str],
+    recommended_genres: list[str]
+) -> bool:
     """
     Check whether two movies share at least one genre.
     """
-    
+
     original = set(original_genres)
     recommended = set(recommended_genres)
-    
-    common_genres = original.intersection(recommended)
-    
-    return bool(common_genres)
-    
+
+    return bool(original.intersection(recommended))
+
+
 def calculate_director_overlap(
     original_directors: list[str],
     recommended_directors: list[str]
@@ -30,232 +54,297 @@ def calculate_director_overlap(
     original = set(original_directors)
     recommended = set(recommended_directors)
 
-    common_directors = original.intersection(recommended)
+    return bool(original.intersection(recommended))
 
-    return bool(common_directors)
 
-def evaluate_model(
+def make_sample_indices(
+    catalog_size: int,
+    size: int = SAMPLE_SIZE,
+    seed: int = SAMPLE_SEED
+) -> np.ndarray:
+    """Pick the same random movies every time (same seed = same sample)."""
+
+    rng = np.random.default_rng(seed)
+
+    return rng.choice(catalog_size, size=size, replace=False)
+
+
+def calculate_relevance_metrics(
     movies: pd.DataFrame,
-    similarity: np.ndarray,
-    sample_indices: np.ndarray,
-    top_n: int = 10
+    query_indices: np.ndarray,
+    recommended_indices: np.ndarray
 ) -> tuple[float, float]:
     """
-    Evaluate a recommendation model using genre and director overlap.
+    Measure how often recommendations share a genre / a director
+    with the original movie.
 
     Args:
         movies: Processed movie DataFrame.
-        similarity: Cosine similarity matrix.
-        sample_indices: Indices of movies used for evaluation.
-        top_n: Number of recommendations per movie.
+        query_indices: Row numbers of the original movies.
+        recommended_indices: Array (len(query_indices), top_n) of row numbers.
 
     Returns:
-        Tuple containing genre overlap percentage
-        and same-director hit rate.
+        Tuple of (genre overlap rate %, same-director hit rate %).
+        Each recommendation slot counts once.
     """
 
-    total_recommendations = 0
-    matching_recommendations = 0
+    genres = movies["genres"].tolist()
+    directors = movies["director"].tolist()
 
-    total_director_recommendations = 0
-    matching_director_recommendations = 0
+    total_slots = 0
+    genre_hits = 0
+    director_hits = 0
 
-    for i in sample_indices:
+    for query, recommended_row in zip(query_indices, recommended_indices):
+        for recommended in recommended_row:
+            total_slots += 1
 
-        original_movie = movies.iloc[i]
+            if calculate_genre_overlap(genres[query], genres[recommended]):
+                genre_hits += 1
 
-        original_genres = original_movie["genres"]
-        original_directors = original_movie["director"]
+            if calculate_director_overlap(directors[query], directors[recommended]):
+                director_hits += 1
 
-        recommended_titles = recommend(
-            original_movie["title"],
-            movies,
-            similarity,
-            top_n=top_n
-        )
-
-        for title in recommended_titles:
-
-            recommended_movie = movies[movies["title"] == title]
-
-            if recommended_movie.empty:
-                continue
-
-            recommended_movie = recommended_movie.iloc[0]
-
-            recommended_genres = recommended_movie["genres"]
-            recommended_directors = recommended_movie["director"]
-
-            total_recommendations += 1
-            total_director_recommendations += 1
-
-            if calculate_genre_overlap(
-                original_genres,
-                recommended_genres
-            ):
-                matching_recommendations += 1
-
-            if calculate_director_overlap(
-                original_directors,
-                recommended_directors
-            ):
-                matching_director_recommendations += 1
-
-    if total_recommendations == 0:
+    if total_slots == 0:
         return 0.0, 0.0
 
-    genre_percentage = (
-        matching_recommendations / total_recommendations
-    ) * 100
-
-    director_percentage = (
-        matching_director_recommendations / total_director_recommendations
-    ) * 100
-
-    return genre_percentage, director_percentage
-
-def compare_recommendations(
-    movie_title: str,
-    count_movies: pd.DataFrame,
-    count_similarity: np.ndarray,
-    tfidf_movies: pd.DataFrame,
-    tfidf_similarity: np.ndarray,
-    top_n: int = 5
-) -> None:
-    """
-    Compare recommendations from CountVectorizer and TF-IDF.
-    """
-
-    count_recommendations = recommend(
-        movie_title,
-        count_movies,
-        count_similarity,
-        top_n
+    return (
+        genre_hits / total_slots * 100,
+        director_hits / total_slots * 100,
     )
 
-    tfidf_recommendations = recommend(
-        movie_title,
-        tfidf_movies,
-        tfidf_similarity,
-        top_n
-    )
 
-    print(f"\nMovie: {movie_title}")
+def calculate_recommendation_diversity(recommended_indices: np.ndarray) -> float:
+    """
+    Unique recommended movies as a percentage of all recommendation slots.
 
-    print("\nCountVectorizer Recommendations:")
-    for movie in count_recommendations:
-        print("-", movie)
+    100% means no movie was recommended twice.
+    """
 
-    print("\nTF-IDF Recommendations:")
-    for movie in tfidf_recommendations:
-        print("-", movie)
+    total_slots = recommended_indices.size
 
-    common = set(count_recommendations).intersection(tfidf_recommendations)
+    if total_slots == 0:
+        return 0.0
 
-    print(f"\nCommon recommendations: {len(common)}/{top_n}")
+    return len(np.unique(recommended_indices)) / total_slots * 100
 
-def calculate_recommendation_diversity(
-    movies: pd.DataFrame,
-    similarities: np.ndarray,
-    sample_indices: np.ndarray,
-    top_n: int = 10
+
+def calculate_catalog_coverage(
+    recommended_indices: np.ndarray,
+    catalog_size: int
 ) -> float:
     """
-    calculate recommendation diversity as the percentage
-    of unique recommended movies.
+    Unique recommended movies as a percentage of the whole catalogue.
+
+    Only meaningful when recommendations were made for many movies
+    (ideally all of them). With a small sample it is capped at
+    sample_size * top_n / catalog_size.
     """
-    recommended_movies = set()
-    for i in sample_indices:
-        movie_title = movies.iloc[i]['title']
-        recommendations = recommend(
-            movie_title,
-            movies,
-            similarities,
-            top_n = top_n
-        )
-        
-        recommended_movies.update(recommendations)
-        
-    total_unq_movies = len(recommended_movies)
-        
-    total_possible_recommendations = len(sample_indices) * top_n
 
-    diversity = (
-        total_unq_movies / total_possible_recommendations
-    ) * 100
+    return len(np.unique(recommended_indices)) / catalog_size * 100
 
-    return diversity
-    
+
+def random_recommendation_indices(
+    catalog_size: int,
+    query_indices: np.ndarray,
+    top_n: int = TOP_N,
+    seed: int = SAMPLE_SEED
+) -> np.ndarray:
+    """
+    Random recommendations, used as a baseline to compare real models against.
+    """
+
+    rng = np.random.default_rng(seed)
+    all_rows = np.arange(catalog_size)
+
+    result = []
+
+    for query in query_indices:
+        candidates = np.delete(all_rows, query)
+        result.append(rng.choice(candidates, size=top_n, replace=False))
+
+    return np.array(result)
+
+
+def evaluate_recommendations(
+    movies: pd.DataFrame,
+    query_indices: np.ndarray,
+    recommended_indices: np.ndarray
+) -> dict:
+    """
+    Calculate all proxy metrics for one set of recommendations.
+
+    These are proxy metrics, not user satisfaction. Genres and director
+    are also part of the model input, so they are sanity checks only.
+    """
+
+    genre_rate, director_rate = calculate_relevance_metrics(
+        movies, query_indices, recommended_indices
+    )
+
+    return {
+        "genre_overlap_rate": genre_rate,
+        "same_director_rate": director_rate,
+        "unique_recommendation_rate": calculate_recommendation_diversity(
+            recommended_indices
+        ),
+        "catalog_coverage": calculate_catalog_coverage(
+            recommended_indices, len(movies)
+        ),
+    }
+
+
+def compare_recommendations(
+    movie_titles: list[str],
+    movies: pd.DataFrame,
+    models: dict[str, object],
+    top_n: int = 5
+) -> dict[str, dict[str, list[str]]]:
+    """
+    Get the top N recommendations of every model for each test movie.
+
+    Returns:
+        {movie title: {model name: [recommended titles]}}
+    """
+
+    comparison = {}
+
+    for title in movie_titles:
+        index = find_movie_index(title, movies)
+
+        if index is None:
+            print(f"Warning: '{title}' not found in the catalogue.")
+            continue
+
+        comparison[title] = {}
+
+        for model_name, vectors in models.items():
+            rows = recommend_by_index(index, vectors, top_n)
+            comparison[title][model_name] = movies["title"].iloc[rows].tolist()
+
+    return comparison
+
+
+def comparison_to_markdown(comparison: dict[str, dict[str, list[str]]]) -> str:
+    """Turn the manual comparison into a readable Markdown text."""
+
+    lines = ["# Manual recommendation comparison", ""]
+
+    for title, per_model in comparison.items():
+        lines.append(f"## {title}")
+        lines.append("")
+
+        for model_name, recommendations in per_model.items():
+            lines.append(f"**{model_name}**")
+            lines.extend(f"- {name}" for name in recommendations)
+            lines.append("")
+
+    return "\n".join(lines)
+
+
+def load_available_models(movies: pd.DataFrame) -> dict[str, object]:
+    """Load every trained model whose artifacts match the movies table."""
+
+    models = {}
+
+    for model_type in MODEL_TYPES:
+        if artifacts_are_current(movies, model_type):
+            vectors, _ = load_model(movies, model_type)
+            models[model_type] = vectors
+        else:
+            print(f"Skipping '{model_type}': no up-to-date artifacts found.")
+
+    return models
+
+
+def run_evaluation(output_dir: Path) -> None:
+    """
+    Evaluate every available model and save the results.
+
+    Two protocols are used:
+      - sample: 50 fixed random movies (same sample for every model).
+      - full: every movie in the catalogue.
+    A random-recommendation baseline is evaluated the same way.
+    """
+
+    movies = load_movies()
+    models = load_available_models(movies)
+
+    if not models:
+        raise SystemExit("No trained models found. Run: python -m recommender.train")
+
+    catalog_size = len(movies)
+    sample_indices = make_sample_indices(catalog_size)
+    full_indices = np.arange(catalog_size)
+
+    protocols = {
+        "sample_50": sample_indices,
+        "full_catalog": full_indices,
+    }
+
+    rows = []
+
+    for protocol, query_indices in protocols.items():
+        baseline = random_recommendation_indices(catalog_size, query_indices, TOP_N)
+        rows.append({
+            "protocol": protocol,
+            "model": "random_baseline",
+            **evaluate_recommendations(movies, query_indices, baseline),
+        })
+
+        for model_name, vectors in models.items():
+            recommended = get_recommendation_indices(vectors, query_indices, TOP_N)
+            rows.append({
+                "protocol": protocol,
+                "model": model_name,
+                **evaluate_recommendations(movies, query_indices, recommended),
+            })
+
+    results = pd.DataFrame(rows)
+
+    # Small samples cannot measure coverage (capped), so leave it blank there.
+    results.loc[results["protocol"] == "sample_50", "catalog_coverage"] = np.nan
+
+    # On the full catalogue "unique rate" is just coverage divided by top_n.
+    results.loc[results["protocol"] == "full_catalog", "unique_recommendation_rate"] = np.nan
+
+    results = results.round(2)
+
+    print("\n======== Evaluation results (proxy metrics) ========")
+    print(f"Top-{TOP_N} recommendations. Sample: {SAMPLE_SIZE} movies, seed {SAMPLE_SEED}.\n")
+    print(results.to_string(index=False))
+
+    comparison = compare_recommendations(MANUAL_TEST_MOVIES, movies, models)
+
+    for title, per_model in comparison.items():
+        print(f"\nMovie: {title}")
+        for model_name, recommendations in per_model.items():
+            print(f"  {model_name}: {recommendations}")
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    results.to_csv(output_dir / "evaluation_results.csv", index=False)
+    (output_dir / "manual_comparison.md").write_text(
+        comparison_to_markdown(comparison), encoding="utf-8"
+    )
+
+    print(f"\nSaved results to: {output_dir}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Evaluate the movie recommenders.")
+
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=PROJECT_ROOT / "results",
+        help="Folder for the results files (default: <project>/results).",
+    )
+
+    args = parser.parse_args()
+
+    run_evaluation(args.output_dir)
+
 
 if __name__ == "__main__":
-    
-    # Load CountVectorizer model
-    count_movies, _, _, count_similarity = load_model()
-    
-    # Load TF-IDF model
-    tfidf_movies, _, _, tfidf_similarity = load_tfidf_model()
-    
-    # Ensuring both models contain movies in the sameee order
-    if not count_movies['title'].equals(tfidf_movies['title']):
-        raise ValueError("Movie order differs between the two models.")
-    
-    # Generate one common evaluation sample
-    rng = np.random.default_rng(42)
-    
-    sample_indices = rng.choice(
-        len(count_movies),
-        size = 50,
-        replace = False
-    )
-    
-    print("\nEvaluating CountVectorizer model...")
-
-    count_genre_score, count_director_score = evaluate_model(
-        count_movies,
-        count_similarity,
-        sample_indices,
-        top_n=10
-    )
-    
-    print("\nEvaluating TF-IDF model...")
-    
-    tfidf_genre_score, tfidf_director_score = evaluate_model(
-            tfidf_movies,
-            tfidf_similarity,
-            sample_indices,
-            top_n=10
-    )
-    
-    print("\n======== Model Comparison =========\n")
-    
-    print("CountVectorizer:")
-    print(f"Genre Overlap rate: {count_genre_score:.2f}")
-    print(f"Same-Director Hit rate: {count_director_score:.2f}")
-
-    print("TF-IDF:")
-    print(f"Genre Overlap rate: {tfidf_genre_score:.2f}")
-    print(f"Same-Director Hit rate: {tfidf_director_score:.2f}")
-    
-    compare_recommendations(
-        "Avatar",
-        count_movies,
-        count_similarity,
-        tfidf_movies,
-        tfidf_similarity,
-        top_n=5
-    )
-    
-    count_diversity = calculate_recommendation_diversity(
-        count_movies, 
-        count_similarity,
-        sample_indices
-    )
-    
-    tfidf_diversity = calculate_recommendation_diversity(
-            tfidf_movies, 
-            tfidf_similarity,
-            sample_indices
-    )
-    print("\nRecommendation Diversity:")
-    print(f"CountVectorizer: {count_diversity:.2f}%")
-    print(f"TF-IDF: {tfidf_diversity:.2f}%")
+    main()
