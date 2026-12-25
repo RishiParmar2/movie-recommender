@@ -1,0 +1,7 @@
+protocol,model,genre_overlap_rate,same_director_rate,unique_recommendation_rate,catalog_coverage
+sample_50,random_baseline,53.0,0.0,95.6,
+sample_50,count,87.2,3.0,79.2,
+sample_50,tfidf,78.6,4.2,93.0,
+full_catalog,random_baseline,50.15,0.07,,100.0
+full_catalog,count,88.29,1.93,,93.75
+full_catalog,tfidf,76.27,3.77,,99.67
