@@ -233,8 +233,8 @@ if __name__ == "__main__":
     print(f"Same-Director Hit rate: {count_director_score:.2f}")
 
     print("TF-IDF:")
-    print(f"Genre Overlap rate: {count_genre_score:.2f}")
-    print(f"Same-Director Hit rate: {count_director_score:.2f}")
+    print(f"Genre Overlap rate: {tfidf_genre_score:.2f}")
+    print(f"Same-Director Hit rate: {tfidf_director_score:.2f}")
     
     compare_recommendations(
         "Avatar",
