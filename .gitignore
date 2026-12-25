@@ -28,3 +28,7 @@ artifacts/*
 # Operating system
 .DS_Store
 Thumbs.db
+
+*.npy
+*.npz
+*.egg-info/
