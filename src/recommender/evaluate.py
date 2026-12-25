@@ -154,7 +154,7 @@ def compare_recommendations(
 
     print(f"\nCommon recommendations: {len(common)}/{top_n}")
 
-def calculate_recommendation_diveristy(
+def calculate_recommendation_diversity(
     movies: pd.DataFrame,
     similarities: np.ndarray,
     sample_indices: np.ndarray,
@@ -245,13 +245,13 @@ if __name__ == "__main__":
         top_n=5
     )
     
-    count_diversity = calculate_recommendation_diveristy(
+    count_diversity = calculate_recommendation_diversity(
         count_movies, 
         count_similarity,
         sample_indices
     )
     
-    tfidf_diversity = calculate_recommendation_diveristy(
+    tfidf_diversity = calculate_recommendation_diversity(
             tfidf_movies, 
             tfidf_similarity,
             sample_indices
