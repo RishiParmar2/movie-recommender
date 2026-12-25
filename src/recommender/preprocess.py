@@ -239,5 +239,3 @@ def preprocess_data() -> pd.DataFrame:
 
     return df
 
-movies = preprocess_data()
-
