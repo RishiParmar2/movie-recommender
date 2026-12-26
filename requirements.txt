@@ -4,4 +4,6 @@ scipy
 scikit-learn
 nltk
 joblib
+requests
+pytest
 # sentence-transformers   (only needed for the MiniLM model)
